@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Flash Cards</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #222;
+    }
+
+    .game {
+      width: 95%;
+      max-width: 600px;
+      background: white;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+      text-align: center;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+    }
+
+    .instructions {
+      color: #666;
+      margin-bottom: 20px;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-around;
+      margin-bottom: 25px;
+      font-weight: bold;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .card {
+      aspect-ratio: 1;
+      perspective: 800px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transition: transform 0.5s;
+      transform-style: preserve-3d;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front,
+    .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      backface-visibility: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 2rem;
+      font-weight: bold;
+    }
+
+    .card-front {
+      background: #4f46e5;
+      color: white;
+    }
+
+    .card-front::after {
+      content: "?";
+      font-size: 2rem;
+    }
+
+    .card-back {
+      background: #f3f4f6;
+      transform: rotateY(180deg);
+    }
+
+    .card.matched .card-back {
+      background: #bbf7d0;
+    }
+
+    button {
+      margin-top: 25px;
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      background: #4f46e5;
+      color: white;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #3730a3;
+    }
+
+    #message {
+      margin-top: 15px;
+      font-weight: bold;
+      min-height: 24px;
+    }
+
+    @media (max-width: 500px) {
+      .game {
+        padding: 20px;
+      }
+
+      .board {
+        gap: 8px;
+      }
+
+      .card-front,
+      .card-back {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="game">
+    <h1>🧠 Memory Game</h1>
+
+    <p class="instructions">
+      Find all the matching pairs!
+    </p>
+
+    <div class="stats">
+      <div>Moves: <span id="moves">0</span></div>
+      <div>Pairs: <span id="pairs">0</span>/8</div>
+    </div>
+
+    <div id="board" class="board"></div>
+
+    <p id="message"></p>
+
+    <button onclick="startGame()">New Game</button>
+  </div>
+
+  <script>
+    const symbols = [
+      "🍎", "🍌", "🍇", "🍉",
+      "🍓", "🍒", "🥝", "🍍"
+    ];
+
+    const board = document.getElementById("board");
+    const movesDisplay = document.getElementById("moves");
+    const pairsDisplay = document.getElementById("pairs");
+    const message = document.getElementById("message");
+
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false;
+    let moves = 0;
+    let pairs = 0;
+
+    function shuffle(array) {
+      return array.sort(() => Math.random() - 0.5);
+    }
+
+    function startGame() {
+      board.innerHTML = "";
+      message.textContent = "";
+
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+      moves = 0;
+      pairs = 0;
+
+      movesDisplay.textContent = moves;
+      pairsDisplay.textContent = pairs;
+
+      // Create two copies of every symbol
+      const cards = shuffle([...symbols, ...symbols]);
+
+      cards.forEach(symbol => {
+        const card = document.createElement("div");
+        card.classList.add("card");
+
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front"></div>
+            <div class="card-back">${symbol}</div>
+          </div>
+        `;
+
+        card.dataset.symbol = symbol;
+        card.addEventListener("click", flipCard);
+
+        board.appendChild(card);
+      });
+    }
+
+    function flipCard() {
+      // Don't allow clicking while checking two cards
+      if (lockBoard) return;
+
+      // Don't allow clicking the same card twice
+      if (this === firstCard) return;
+
+      // Don't allow clicking an already matched card
+      if (this.classList.contains("matched")) return;
+
+      this.classList.add("flipped");
+
+      if (!firstCard) {
+        firstCard = this;
+        return;
+      }
+
+      secondCard = this;
+      moves++;
+
+      movesDisplay.textContent = moves;
+
+      checkMatch();
+    }
+
+    function checkMatch() {
+      const isMatch =
+        firstCard.dataset.symbol === secondCard.dataset.symbol;
+
+      if (isMatch) {
+        disableCards();
+      } else {
+        unflipCards();
+      }
+    }
+
+    function disableCards() {
+      firstCard.classList.add("matched");
+      secondCard.classList.add("matched");
+
+      pairs++;
+      pairsDisplay.textContent = pairs;
+
+      resetBoard();
+
+      if (pairs === symbols.length) {
+        message.textContent =
+          `🎉 You won in ${moves} moves!`;
+      }
+    }
+
+    function unflipCards() {
+      lockBoard = true;
+
+      setTimeout(() => {
+        firstCard.classList.remove("flipped");
+        secondCard.classList.remove("flipped");
+
+        resetBoard();
+      }, 900);
+    }
+
+    function resetBoard() {
+      [firstCard, secondCard] = [null, null];
+      lockBoard = false;
+    }
+
+    // Start the game when the page loads
+    startGame();
+  </script>
+
+</body>
+</html>
